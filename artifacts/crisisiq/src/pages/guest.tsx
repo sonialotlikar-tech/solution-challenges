@@ -118,6 +118,7 @@ export default function GuestPortal() {
         return () => clearInterval(interval);
       }
     }
+    return undefined;
   }, [guest?.accessibility?.deaf, activeIncidentId, isVibrating]);
 
   useEffect(() => {
@@ -137,12 +138,19 @@ export default function GuestPortal() {
         guestId: guest.id,
       }
     }, {
-      onSuccess: (incident) => {
+      onSuccess: async (incident) => {
         setActiveIncidentId(incident.id);
         setIncidentTypeSelectorOpen(false);
-        setCoachMessages([
-          { role: 'ai', text: t.initialCoach }
-        ]);
+        let initial = t.initialCoach;
+        if (lang && lang !== "English") {
+          try {
+            const r = await translateText.mutateAsync({
+              data: { text: BASE_STRINGS.initialCoach, targetLanguage: lang },
+            });
+            if (r.translated) initial = r.translated;
+          } catch {}
+        }
+        setCoachMessages([{ role: 'ai', text: initial }]);
       }
     });
   };
@@ -156,7 +164,8 @@ export default function GuestPortal() {
     setCoachMessages(prev => [...prev, { role: 'guest', text: userText }]);
 
     postCoachMessage.mutate({
-      data: { text: userText }
+      id: activeIncidentId,
+      data: { text: userText, language: lang }
     }, {
       onSuccess: (res) => {
         setCoachMessages(prev => [...prev, { role: 'ai', text: res.reply }]);

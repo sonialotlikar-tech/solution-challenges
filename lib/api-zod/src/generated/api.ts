@@ -335,6 +335,7 @@ export const PostCoachMessageParams = zod.object({
 
 export const PostCoachMessageBody = zod.object({
   text: zod.string(),
+  language: zod.string().optional(),
 });
 
 export const PostCoachMessageResponse = zod.object({
@@ -387,6 +388,22 @@ export const GenerateWellnessParams = zod.object({
 export const GenerateWellnessResponse = zod.object({
   message: zod.string(),
   language: zod.string(),
+});
+
+export const RecommendActionsParams = zod.object({
+  incidentId: zod.coerce.string(),
+});
+
+export const RecommendActionsResponse = zod.object({
+  severity: zod.enum(["low", "medium", "high", "critical"]),
+  priorityScore: zod.number(),
+  eta: zod.string(),
+  actions: zod.array(
+    zod.object({
+      title: zod.string(),
+      detail: zod.string(),
+    }),
+  ),
 });
 
 export const GetSocialRadarResponse = zod.object({

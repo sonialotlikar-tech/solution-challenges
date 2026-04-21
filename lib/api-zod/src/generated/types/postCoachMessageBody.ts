@@ -8,4 +8,5 @@
 
 export type PostCoachMessageBody = {
   text: string;
+  language?: string;
 };

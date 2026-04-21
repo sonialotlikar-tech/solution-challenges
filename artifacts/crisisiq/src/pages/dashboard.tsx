@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { 
   useListIncidents, getListIncidentsQueryKey,
@@ -7,7 +7,9 @@ import {
   useGetActivityFeed, getGetActivityFeedQueryKey,
   useGetSocialRadar, getGetSocialRadarQueryKey,
   useListStaff, getListStaffQueryKey,
-  useGenerateDebrief
+  useListGuests,
+  useGenerateDebrief,
+  useRecommendActions,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -17,11 +19,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Bell, ShieldAlert, HeartPulse, AlertCircle, Activity, 
   Users, Map, Camera, Twitter, FileText, CheckCircle2,
-  Clock, MapPin, Search
+  Clock, MapPin, Search, Brain, Radio, Flame, Zap, TrendingUp
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
+
+const RADIO_LINES = [
+  { unit: "Security-3", text: "East stairwell clear, moving to lobby." },
+  { unit: "Medical-1", text: "EMT bag staged at floor 4 elevator bank." },
+  { unit: "Concierge", text: "Two guests escorted to assembly point Bravo." },
+  { unit: "Engineering", text: "HVAC dampers cycled on tower B, awaiting confirmation." },
+  { unit: "Front-Desk", text: "Switchboard rerouting to mobile, all lines hot." },
+  { unit: "Security-1", text: "Camera 12 has visual on suspect package, no movement." },
+  { unit: "Floor-Captain-4", text: "Room sweep 401-412 complete, all accounted for." },
+  { unit: "Medical-2", text: "Vitals stable on guest in 308, transporting now." },
+  { unit: "Ops", text: "All units, switch to channel 4 for command net." },
+  { unit: "Valet", text: "Drive lane cleared, ambulance has straight shot." },
+];
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
@@ -48,8 +63,45 @@ export default function Dashboard() {
     query: { refetchInterval: 5000, queryKey: getListStaffQueryKey() }
   });
 
+  const { data: guests = [] } = useListGuests();
   const updateIncident = useUpdateIncidentStatus();
   const generateDebrief = useGenerateDebrief();
+  const recommendActions = useRecommendActions();
+  const [recommendation, setRecommendation] = useState<{
+    severity: string;
+    priorityScore: number;
+    eta: string;
+    actions: { title: string; detail: string }[];
+  } | null>(null);
+  const [recommendingId, setRecommendingId] = useState<string | null>(null);
+
+  // Live radio chatter ticker
+  const [radioFeed, setRadioFeed] = useState<{ id: string; unit: string; text: string; timestamp: string }[]>(
+    () =>
+      RADIO_LINES.slice(0, 3).map((l, i) => ({
+        ...l,
+        id: `seed-${i}`,
+        timestamp: new Date(Date.now() - i * 12000).toISOString(),
+      })),
+  );
+  const radioIdx = useRef(3);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const next = RADIO_LINES[radioIdx.current % RADIO_LINES.length];
+      radioIdx.current += 1;
+      setRadioFeed((prev) =>
+        [
+          {
+            ...next,
+            id: `r-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+          },
+          ...prev,
+        ].slice(0, 12),
+      );
+    }, 4500);
+    return () => clearInterval(t);
+  }, []);
 
   const handleUpdateStatus = (id: string, status: 'accepted' | 'resolved') => {
     updateIncident.mutate({ id, data: { status } }, {
@@ -61,10 +113,9 @@ export default function Dashboard() {
   };
 
   const handleGenerateDebrief = (id: string) => {
-    generateDebrief.mutate({ data: undefined }, {
+    generateDebrief.mutate({ incidentId: id }, {
       onSuccess: (report) => {
         alert("Debrief Generated: " + report.executiveSummary);
-        // In a real app, generate PDF here
       }
     });
   };
@@ -90,6 +141,61 @@ export default function Dashboard() {
   const activeIncidents = incidents.filter(i => i.status !== 'resolved');
   const selectedIncident = incidents.find(i => i.id === selectedIncidentId);
 
+  // Predictive risk heatmap: weight per-floor by active incidents, accessibility guests, social threat
+  const radarWeight = radar?.threatLevel === 'High' ? 25 : radar?.threatLevel === 'Medium' ? 12 : 4;
+  const floors = [1, 2, 3, 4, 5];
+  const floorRisk = floors.map((f) => {
+    const inc = activeIncidents.filter((i) => i.floor === f);
+    const accGuests = guests.filter(
+      (g) =>
+        g.floor === f &&
+        g.accessibility &&
+        Object.values(g.accessibility).some(Boolean),
+    ).length;
+    const fireBoost = inc.some((i) => i.type === 'Fire') ? 35 : 0;
+    const score = Math.min(
+      100,
+      inc.length * 22 + accGuests * 6 + fireBoost + Math.round(radarWeight / 2),
+    );
+    return { floor: f, score, incidents: inc.length, accGuests };
+  });
+  const overallThreat = Math.min(
+    100,
+    activeIncidents.length * 18 +
+      radarWeight +
+      (activeIncidents.some((i) => i.type === 'Fire') ? 30 : 0) +
+      (activeIncidents.some((i) => i.accessibility && Object.values(i.accessibility).some(Boolean)) ? 12 : 0),
+  );
+  const threatLabel =
+    overallThreat >= 70 ? 'CRITICAL' : overallThreat >= 40 ? 'ELEVATED' : overallThreat >= 15 ? 'GUARDED' : 'CALM';
+  const threatColor =
+    overallThreat >= 70
+      ? 'text-destructive'
+      : overallThreat >= 40
+      ? 'text-orange-400'
+      : overallThreat >= 15
+      ? 'text-yellow-400'
+      : 'text-green-500';
+
+  // Auto-load AI recommendation when an incident is selected
+  useEffect(() => {
+    if (!selectedIncidentId) {
+      setRecommendation(null);
+      setRecommendingId(null);
+      return;
+    }
+    if (recommendingId === selectedIncidentId) return;
+    setRecommendingId(selectedIncidentId);
+    setRecommendation(null);
+    recommendActions.mutate(
+      { incidentId: selectedIncidentId },
+      {
+        onSuccess: (r) => setRecommendation(r),
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIncidentId]);
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Navbar */}
@@ -104,10 +210,20 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <Badge variant="outline" className="h-8 px-3 border-primary/50 text-primary bg-primary/10">
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse mr-2" />
-            System Normal
-          </Badge>
+          <div className="hidden md:flex items-center gap-3 px-3 h-9 rounded-md border border-border bg-card/60">
+            <div className="text-[10px] uppercase tracking-widest text-muted-foreground font-mono">Threat Index</div>
+            <div className="w-32 h-1.5 rounded-full bg-muted overflow-hidden">
+              <motion.div
+                className={`h-full ${overallThreat >= 70 ? 'bg-destructive' : overallThreat >= 40 ? 'bg-orange-400' : overallThreat >= 15 ? 'bg-yellow-400' : 'bg-green-500'}`}
+                animate={{ width: `${overallThreat}%` }}
+                transition={{ duration: 0.6 }}
+              />
+            </div>
+            <div className={`text-xs font-bold font-mono ${threatColor}`}>{overallThreat}</div>
+            <Badge variant="outline" className={`text-[10px] font-mono ${threatColor} border-current`}>
+              {threatLabel}
+            </Badge>
+          </div>
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="w-5 h-5" />
             {activeIncidents.length > 0 && (
@@ -421,36 +537,190 @@ export default function Dashboard() {
               )}
             </Card>
 
-            {/* Activity Feed */}
-            <Card className="h-64 flex flex-col border-border shrink-0">
-              <CardHeader className="p-3 border-b bg-card shrink-0">
-                <CardTitle className="text-sm">Live System Feed</CardTitle>
+            {/* AI Command Center */}
+            <Card className="border-border shrink-0 bg-gradient-to-br from-primary/5 via-card to-card overflow-hidden">
+              <CardHeader className="p-3 border-b bg-card/80 shrink-0 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Brain className="w-4 h-4 text-primary" /> AI Command Center
+                  {recommendActions.isPending && (
+                    <span className="text-[10px] font-mono text-primary animate-pulse">analyzing…</span>
+                  )}
+                </CardTitle>
+                {recommendation && (
+                  <Badge
+                    variant="outline"
+                    className={`font-mono text-[10px] uppercase ${
+                      recommendation.severity === 'critical'
+                        ? 'border-destructive text-destructive'
+                        : recommendation.severity === 'high'
+                        ? 'border-orange-400 text-orange-400'
+                        : recommendation.severity === 'medium'
+                        ? 'border-yellow-400 text-yellow-400'
+                        : 'border-green-500 text-green-500'
+                    }`}
+                  >
+                    {recommendation.severity} · P{recommendation.priorityScore}
+                  </Badge>
+                )}
               </CardHeader>
-              <CardContent className="p-0 flex-1 overflow-hidden relative">
-                <ScrollArea className="h-full p-3">
-                  <div className="space-y-3">
-                    <AnimatePresence>
-                      {activity.map((item) => (
-                        <motion.div 
-                          key={item.id}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          className="flex items-start gap-3 text-sm"
-                        >
-                          <div className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
-                            item.kind === 'alert' ? 'bg-destructive' : 
-                            item.kind === 'system' ? 'bg-primary' : 'bg-muted-foreground'
-                          }`} />
-                          <div>
-                            <span className="text-muted-foreground text-xs mr-2">{format(new Date(item.timestamp), 'HH:mm:ss')}</span>
-                            <span className={item.kind === 'alert' ? 'text-foreground font-medium' : 'text-muted-foreground'}>{item.message}</span>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
+              <CardContent className="p-3 max-h-72 overflow-auto">
+                {!selectedIncident && (
+                  <div className="text-xs text-muted-foreground flex items-center gap-2 py-2">
+                    <Zap className="w-3.5 h-3.5" /> Select an incident to receive AI-driven response playbook.
                   </div>
-                </ScrollArea>
+                )}
+                {selectedIncident && !recommendation && (
+                  <div className="space-y-2 py-2">
+                    <div className="h-3 w-3/4 rounded bg-muted animate-pulse" />
+                    <div className="h-3 w-2/3 rounded bg-muted animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-muted animate-pulse" />
+                  </div>
+                )}
+                {selectedIncident && recommendation && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground">
+                      <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> ETA {recommendation.eta}</span>
+                      <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Score {recommendation.priorityScore}</span>
+                    </div>
+                    <ol className="space-y-2">
+                      {recommendation.actions.map((a, i) => (
+                        <motion.li
+                          key={i}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.08 }}
+                          className="flex gap-3 items-start"
+                        >
+                          <div className="w-6 h-6 rounded-md bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0">
+                            {i + 1}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium leading-snug">{a.title}</p>
+                            <p className="text-xs text-muted-foreground leading-snug">{a.detail}</p>
+                          </div>
+                        </motion.li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
               </CardContent>
+            </Card>
+
+            {/* Live Feeds: Activity / Radio / Heatmap tabs */}
+            <Card className="h-72 flex flex-col border-border shrink-0 overflow-hidden">
+              <Tabs defaultValue="activity" className="flex-1 flex flex-col">
+                <CardHeader className="p-2 border-b bg-card shrink-0">
+                  <TabsList className="grid grid-cols-3 h-8">
+                    <TabsTrigger value="activity" className="text-xs">
+                      <Activity className="w-3.5 h-3.5 mr-1" /> Feed
+                    </TabsTrigger>
+                    <TabsTrigger value="radio" className="text-xs">
+                      <Radio className="w-3.5 h-3.5 mr-1" /> Radio
+                    </TabsTrigger>
+                    <TabsTrigger value="heatmap" className="text-xs">
+                      <Flame className="w-3.5 h-3.5 mr-1" /> Heatmap
+                    </TabsTrigger>
+                  </TabsList>
+                </CardHeader>
+                <CardContent className="p-0 flex-1 overflow-hidden relative">
+                  <TabsContent value="activity" className="h-full m-0">
+                    <ScrollArea className="h-full p-3">
+                      <div className="space-y-3">
+                        <AnimatePresence>
+                          {activity.map((item) => (
+                            <motion.div 
+                              key={item.id}
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              className="flex items-start gap-3 text-sm"
+                            >
+                              <div className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
+                                item.kind === 'alert' ? 'bg-destructive' : 
+                                item.kind === 'system' ? 'bg-primary' : 'bg-muted-foreground'
+                              }`} />
+                              <div>
+                                <span className="text-muted-foreground text-xs mr-2">{format(new Date(item.timestamp), 'HH:mm:ss')}</span>
+                                <span className={item.kind === 'alert' ? 'text-foreground font-medium' : 'text-muted-foreground'}>{item.message}</span>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </AnimatePresence>
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+
+                  <TabsContent value="radio" className="h-full m-0">
+                    <ScrollArea className="h-full p-3">
+                      <div className="space-y-2 font-mono text-xs">
+                        <AnimatePresence initial={false}>
+                          {radioFeed.map((line) => (
+                            <motion.div
+                              key={line.id}
+                              initial={{ opacity: 0, y: -8 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0 }}
+                              className="flex items-start gap-2 border-l-2 border-primary/40 pl-2 py-1"
+                            >
+                              <Radio className="w-3 h-3 text-primary mt-0.5 shrink-0" />
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                                  <span className="text-primary">{line.unit}</span>
+                                  <span>{format(new Date(line.timestamp), 'HH:mm:ss')}</span>
+                                </div>
+                                <div className="text-foreground/90 leading-snug">{line.text}</div>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </AnimatePresence>
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+
+                  <TabsContent value="heatmap" className="h-full m-0 p-3">
+                    <div className="space-y-2">
+                      <div className="text-[10px] uppercase tracking-widest font-mono text-muted-foreground flex items-center justify-between">
+                        <span>Predictive Floor Risk</span>
+                        <span>incidents · access · social</span>
+                      </div>
+                      {floorRisk.map((f) => {
+                        const color =
+                          f.score >= 70
+                            ? 'bg-destructive'
+                            : f.score >= 40
+                            ? 'bg-orange-400'
+                            : f.score >= 15
+                            ? 'bg-yellow-400'
+                            : 'bg-green-500';
+                        return (
+                          <div key={f.floor} className="flex items-center gap-2">
+                            <div className="w-12 text-xs font-mono text-muted-foreground">FL {f.floor}</div>
+                            <div className="flex-1 h-3 rounded bg-muted overflow-hidden relative">
+                              <motion.div
+                                className={`h-full ${color}`}
+                                animate={{ width: `${Math.max(4, f.score)}%` }}
+                                transition={{ duration: 0.6 }}
+                              />
+                              {f.incidents > 0 && (
+                                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_4px,rgba(255,255,255,0.08)_4px,rgba(255,255,255,0.08)_8px)]" />
+                              )}
+                            </div>
+                            <div className="w-8 text-right text-xs font-mono">{f.score}</div>
+                            <div className="w-16 text-[10px] text-muted-foreground font-mono">
+                              {f.incidents}i · {f.accGuests}a
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div className="pt-2 mt-2 border-t border-border flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                        <span>Model: gemini-pred-v2</span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" /> live
+                        </span>
+                      </div>
+                    </div>
+                  </TabsContent>
+                </CardContent>
+              </Tabs>
             </Card>
 
           </div>

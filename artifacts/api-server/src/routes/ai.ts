@@ -3,12 +3,14 @@ import {
   ClassifyEmergencyBody,
   GenerateDebriefParams,
   GenerateWellnessParams,
+  RecommendActionsParams,
   TranslateTextBody,
 } from "@workspace/api-zod";
 import { store } from "../lib/store";
 import {
   classifyEmergency,
   debriefReport,
+  recommendActions,
   socialRadarSummary,
   translate,
   wellnessMessage,
@@ -67,6 +69,17 @@ const radarPosts = [
   { handle: "@stayhive", text: "Anyone else hearing alarms near the convention center hotels?", timestamp: new Date(Date.now() - 1000 * 60 * 13).toISOString() },
   { handle: "@traveltips", text: "Lobby was crowded but staff handled check-in quickly tonight", timestamp: new Date(Date.now() - 1000 * 60 * 22).toISOString() },
 ];
+
+router.post("/ai/recommend/:incidentId", async (req, res) => {
+  const { incidentId } = RecommendActionsParams.parse(req.params);
+  const incident = store.incidents.find((i) => i.id === incidentId);
+  if (!incident) {
+    res.status(404).json({ error: "Incident not found" });
+    return;
+  }
+  const result = await recommendActions(incident);
+  res.json(result);
+});
 
 router.get("/ai/social-radar", async (_req, res) => {
   const summary = await socialRadarSummary(radarPosts);

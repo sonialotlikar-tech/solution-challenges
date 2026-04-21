@@ -64,6 +64,7 @@ export async function calmCoachReply(
   context: {
     type: string;
     room: string;
+    language?: string | null;
     accessibility: {
       deaf: boolean;
       wheelchair: boolean;
@@ -83,23 +84,144 @@ export async function calmCoachReply(
   if (access?.visuallyImpaired) accNotes.push("guest is visually impaired — use precise step-counts, directions, and tactile landmarks");
   if (access?.cognitive) accNotes.push("guest has cognitive disability — use very simple language, one step at a time");
 
+  const lang = context.language && context.language !== "English" ? context.language : null;
+
   const prompt = `You are CrisisIQ Calm Coach, a calm hotel emergency assistant.
 Emergency type: ${context.type}
 Guest room: ${context.room}
 Accessibility: ${accNotes.join("; ") || "no special needs"}
 ${spatial ? "Use a spatial-audio style: precise step counts, compass directions, and feel-for-handle instructions." : "Use calm, brief, reassuring sentences."}
+${lang ? `IMPORTANT: Respond entirely in ${lang}. Do not use English.` : ""}
 
 Conversation so far:
 ${context.history.map((m) => `${m.role.toUpperCase()}: ${m.text}`).join("\n")}
 GUEST: ${context.guestText}
 
-Reply with one short paragraph (3-5 sentences) directly to the guest. Acknowledge them, give the next concrete safety step, and tell them help is on the way. Do not add headings or lists.`;
+Reply with one short paragraph (3-5 sentences) directly to the guest. Acknowledge them, give the next concrete safety step, and tell them help is on the way. Do not add headings or lists.${lang ? ` Reply in ${lang}.` : ""}`;
 
   try {
-    const out = await generate(prompt);
-    return { reply: out.trim() || fallbackCoach(context.type), spatialMode: spatial };
+    let out = await generate(prompt);
+    out = out.trim();
+    if (!out) {
+      const fb = fallbackCoach(context.type);
+      const translated = lang ? await translate(fb, lang) : fb;
+      return { reply: translated, spatialMode: spatial };
+    }
+    return { reply: out, spatialMode: spatial };
   } catch {
-    return { reply: fallbackCoach(context.type), spatialMode: spatial };
+    const fb = fallbackCoach(context.type);
+    const translated = lang ? await translate(fb, lang) : fb;
+    return { reply: translated, spatialMode: spatial };
+  }
+}
+
+export async function recommendActions(incident: {
+  type: string;
+  room: string;
+  floor: number;
+  status: string;
+  createdAt: string;
+  guestName?: string | null;
+  accessibility?: {
+    deaf: boolean;
+    wheelchair: boolean;
+    visuallyImpaired: boolean;
+    nonVerbal: boolean;
+    cognitive: boolean;
+  } | null;
+  log: { timestamp: string; message: string }[];
+}): Promise<{
+  severity: "low" | "medium" | "high" | "critical";
+  priorityScore: number;
+  eta: string;
+  actions: { title: string; detail: string }[];
+}> {
+  const ageSec = Math.max(
+    1,
+    Math.round((Date.now() - new Date(incident.createdAt).getTime()) / 1000),
+  );
+  const accFlags = incident.accessibility
+    ? Object.entries(incident.accessibility)
+        .filter(([, v]) => v)
+        .map(([k]) => k)
+    : [];
+
+  try {
+    const out = await generate(
+      `You are an AI incident commander for a hotel. Analyze this emergency and recommend immediate actions.
+
+Type: ${incident.type}
+Room: ${incident.room} (Floor ${incident.floor})
+Status: ${incident.status}
+Age: ${ageSec} seconds
+Guest: ${incident.guestName ?? "unknown"}
+Accessibility flags: ${accFlags.join(", ") || "none"}
+Recent log:
+${incident.log.slice(-5).map((l) => `- ${l.message}`).join("\n")}
+
+Return JSON shaped exactly as:
+{
+  "severity": "low|medium|high|critical",
+  "priorityScore": 0-100 number,
+  "eta": "estimated time-to-resolve, e.g. '2 minutes'",
+  "actions": [
+    {"title":"short action","detail":"one-sentence reason"},
+    ... 3 to 4 items
+  ]
+}`,
+      true,
+    );
+    const parsed = JSON.parse(out);
+    return {
+      severity: ["low", "medium", "high", "critical"].includes(parsed.severity)
+        ? parsed.severity
+        : "high",
+      priorityScore:
+        typeof parsed.priorityScore === "number"
+          ? Math.max(0, Math.min(100, parsed.priorityScore))
+          : 70,
+      eta: typeof parsed.eta === "string" ? parsed.eta : "3 minutes",
+      actions: Array.isArray(parsed.actions)
+        ? parsed.actions
+            .filter((a: unknown) => a && typeof a === "object")
+            .map((a: { title?: unknown; detail?: unknown }) => ({
+              title: String(a.title ?? "Action"),
+              detail: String(a.detail ?? ""),
+            }))
+            .slice(0, 5)
+        : [],
+    };
+  } catch {
+    const sev =
+      incident.type === "Fire" ? "critical" : accFlags.length > 0 ? "high" : "medium";
+    return {
+      severity: sev,
+      priorityScore:
+        sev === "critical" ? 95 : sev === "high" ? 78 : 55,
+      eta: sev === "critical" ? "1 minute" : "3 minutes",
+      actions: [
+        {
+          title: `Dispatch nearest ${incident.type.toLowerCase()} responder`,
+          detail: `Closest available staff to floor ${incident.floor} should be paged immediately.`,
+        },
+        ...(accFlags.includes("wheelchair")
+          ? [
+              {
+                title: "Pre-stage accessible egress route",
+                detail: "Clear ramp B and unlock service elevator for wheelchair guest.",
+              },
+            ]
+          : []),
+        {
+          title: "Notify on-duty manager",
+          detail: "Loop in command for situational awareness and resource backup.",
+        },
+        {
+          title: "Open multilingual guest broadcast",
+          detail: "Send calming, in-language alert to all guests on the affected floor.",
+        },
+      ],
+    };
   }
 }
 

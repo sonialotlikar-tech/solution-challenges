@@ -226,6 +226,7 @@ export type UpdateIncidentStatusBody = {
 
 export type PostCoachMessageBody = {
   text: string;
+  language?: string;
 };
 
 export type ClassifyEmergencyBody = {
@@ -260,4 +261,26 @@ export type TranslateText200 = {
 export type GenerateWellness200 = {
   message: string;
   language: string;
+};
+
+export type RecommendActions200Severity =
+  (typeof RecommendActions200Severity)[keyof typeof RecommendActions200Severity];
+
+export const RecommendActions200Severity = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  critical: "critical",
+} as const;
+
+export type RecommendActions200ActionsItem = {
+  title: string;
+  detail: string;
+};
+
+export type RecommendActions200 = {
+  severity: RecommendActions200Severity;
+  priorityScore: number;
+  eta: string;
+  actions: RecommendActions200ActionsItem[];
 };

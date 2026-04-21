@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-zod";
 import { store } from "../lib/store";
 import { calmCoachReply, classifyEmergency } from "../lib/ai";
+import type { Guest } from "../lib/store";
 
 const router: IRouter = Router();
 
@@ -63,9 +64,14 @@ router.post("/incidents/:id/coach-message", async (req, res) => {
     return;
   }
   store.appendCoach(id, "guest", body.text);
+  const guest: Guest | null = incident.guestId
+    ? store.guests.find((g) => g.id === incident.guestId) ?? null
+    : null;
+  const language = body.language ?? guest?.language ?? null;
   const { reply, spatialMode } = await calmCoachReply({
     type: incident.type,
     room: incident.room,
+    language,
     accessibility: incident.accessibility,
     history: incident.coachMessages.map((m) => ({ role: m.role, text: m.text })),
     guestText: body.text,

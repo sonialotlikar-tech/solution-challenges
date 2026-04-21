@@ -31,6 +31,7 @@ import type {
   Incident,
   ListIncidentsParams,
   PostCoachMessageBody,
+  RecommendActions200,
   SocialRadar,
   StaffMember,
   TranslateText200,
@@ -1294,6 +1295,84 @@ export const useGenerateWellness = <
   TContext
 > => {
   return useMutation(getGenerateWellnessMutationOptions(options));
+};
+
+export const getRecommendActionsUrl = (incidentId: string) => {
+  return `/api/ai/recommend/${incidentId}`;
+};
+
+export const recommendActions = async (
+  incidentId: string,
+  options?: RequestInit,
+): Promise<RecommendActions200> => {
+  return customFetch<RecommendActions200>(getRecommendActionsUrl(incidentId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRecommendActionsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recommendActions>>,
+    TError,
+    { incidentId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recommendActions>>,
+  TError,
+  { incidentId: string },
+  TContext
+> => {
+  const mutationKey = ["recommendActions"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recommendActions>>,
+    { incidentId: string }
+  > = (props) => {
+    const { incidentId } = props ?? {};
+
+    return recommendActions(incidentId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecommendActionsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recommendActions>>
+>;
+
+export type RecommendActionsMutationError = ErrorType<unknown>;
+
+export const useRecommendActions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recommendActions>>,
+    TError,
+    { incidentId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof recommendActions>>,
+  TError,
+  { incidentId: string },
+  TContext
+> => {
+  return useMutation(getRecommendActionsMutationOptions(options));
 };
 
 export const getGetSocialRadarUrl = () => {

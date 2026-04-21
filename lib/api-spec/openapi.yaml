@@ -204,6 +204,7 @@ paths:
               required: [text]
               properties:
                 text: { type: string }
+                language: { type: string }
       responses:
         "200":
           description: OK
@@ -292,6 +293,33 @@ paths:
                 properties:
                   message: { type: string }
                   language: { type: string }
+
+  /ai/recommend/{incidentId}:
+    post:
+      operationId: recommendActions
+      tags: [ai]
+      parameters:
+        - { name: incidentId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [severity, priorityScore, actions, eta]
+                properties:
+                  severity: { type: string, enum: [low, medium, high, critical] }
+                  priorityScore: { type: number }
+                  eta: { type: string }
+                  actions:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, detail]
+                      properties:
+                        title: { type: string }
+                        detail: { type: string }
 
   /ai/social-radar:
     get:
