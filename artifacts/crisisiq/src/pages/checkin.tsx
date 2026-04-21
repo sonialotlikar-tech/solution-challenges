@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useCreateGuest } from "@workspace/api-client-react";
+import { useCreateGuest, useListGuests } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,27 @@ export default function Checkin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const createGuest = useCreateGuest();
+  const { data: existingGuests } = useListGuests();
+  const [signInRoom, setSignInRoom] = useState("");
+
+  const handleSignIn = (e: React.FormEvent) => {
+    e.preventDefault();
+    const room = signInRoom.trim();
+    if (!room) return;
+    const match = existingGuests?.find(
+      (g) => g.room.toLowerCase() === room.toLowerCase(),
+    );
+    if (!match) {
+      toast({
+        title: "Room not found",
+        description: "We couldn't find a guest checked in to that room. Please complete check-in below.",
+        variant: "destructive",
+      });
+      return;
+    }
+    localStorage.setItem("crisis_guest_id", match.id);
+    setLocation("/guest");
+  };
 
   const [formData, setFormData] = useState({
     name: "",
@@ -79,6 +100,26 @@ export default function Checkin() {
           <h1 className="text-4xl font-bold text-foreground tracking-tight">Guest Registration</h1>
           <p className="mt-2 text-lg text-muted-foreground">Help us provide the best assistance during your stay.</p>
         </motion.div>
+
+        <Card className="bg-card/50 backdrop-blur border-2">
+          <CardHeader>
+            <CardTitle className="text-lg">Already checked in?</CardTitle>
+            <CardDescription>Enter your room number to return to your guest portal.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSignIn} className="flex gap-3">
+              <Input
+                placeholder="Room number (e.g. 412)"
+                value={signInRoom}
+                onChange={(e) => setSignInRoom(e.target.value)}
+                data-testid="input-signin-room"
+              />
+              <Button type="submit" variant="secondary" data-testid="button-signin">
+                Sign In
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           <Card className="bg-card/50 backdrop-blur border-2">

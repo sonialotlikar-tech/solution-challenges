@@ -12,9 +12,33 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, HeartPulse, ShieldAlert, Phone, MapPin, CheckCircle, Send, XCircle, Brain, Accessibility } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertCircle, HeartPulse, ShieldAlert, Phone, MapPin, CheckCircle, Send, XCircle, Brain, Accessibility, Languages, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
+
+const LANGUAGES = ["English", "Spanish", "French", "German", "Mandarin", "Japanese", "Korean", "Arabic", "Hindi", "Russian", "Portuguese", "Italian"];
+
+const BASE_STRINGS = {
+  tap: "Tap in case of emergency",
+  what: "What is your emergency?",
+  fire: "Fire / Smoke",
+  medical: "Medical Emergency",
+  security: "Security Threat",
+  cancel: "Cancel",
+  emergencyReported: "Emergency Reported",
+  imSafe: "I'm Safe Now",
+  accessibleRoute: "Accessible Evacuation Route",
+  calmCoach: "Calm Coach AI",
+  typeMessage: "Type a message...",
+  remainCalm: "REMAIN CALM. HELP IS DISPATCHED.",
+  instructions: "INSTRUCTIONS:",
+  proceed: "Proceed to nearest exit",
+  noElevators: "Do not use elevators",
+  followStaff: "Follow staff guidance",
+  iAmSafe: "I AM SAFE NOW",
+  initialCoach: "Emergency reported. Help is on the way. Are you safe right now?",
+};
 
 export default function GuestPortal() {
   const [, setLocation] = useLocation();
@@ -28,6 +52,47 @@ export default function GuestPortal() {
   const createIncident = useCreateIncident();
   const postCoachMessage = usePostCoachMessage();
   const updateIncident = useUpdateIncidentStatus();
+  const translateText = useTranslateText();
+
+  const [lang, setLang] = useState<string>("English");
+  const [t, setT] = useState(BASE_STRINGS);
+  const [translating, setTranslating] = useState(false);
+
+  useEffect(() => {
+    if (guest?.language && guest.language !== lang) {
+      setLang(guest.language);
+    }
+  }, [guest?.language]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!lang || lang === "English") {
+      setT(BASE_STRINGS);
+      return;
+    }
+    setTranslating(true);
+    const entries = Object.entries(BASE_STRINGS);
+    Promise.all(
+      entries.map(([k, v]) =>
+        translateText
+          .mutateAsync({ data: { text: v, targetLanguage: lang } })
+          .then((r) => [k, r.translated || v] as const)
+          .catch(() => [k, v] as const),
+      ),
+    ).then((arr) => {
+      if (cancelled) return;
+      setT(Object.fromEntries(arr) as typeof BASE_STRINGS);
+      setTranslating(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+
+  const handleSignOut = () => {
+    localStorage.removeItem("crisis_guest_id");
+    setLocation("/checkin");
+  };
 
   const [activeIncidentId, setActiveIncidentId] = useState<string | null>(null);
   const [incidentTypeSelectorOpen, setIncidentTypeSelectorOpen] = useState(false);
@@ -76,7 +141,7 @@ export default function GuestPortal() {
         setActiveIncidentId(incident.id);
         setIncidentTypeSelectorOpen(false);
         setCoachMessages([
-          { role: 'ai', text: "Emergency reported. Help is on the way. Are you safe right now?" }
+          { role: 'ai', text: t.initialCoach }
         ]);
       }
     });
@@ -125,17 +190,17 @@ export default function GuestPortal() {
       <div className="fixed inset-0 z-50 animate-flashing flex flex-col items-center justify-center p-6 text-center">
         <AlertCircle className="w-32 h-32 mb-8" />
         <h1 className="text-6xl font-black uppercase mb-4 tracking-tighter">EMERGENCY</h1>
-        <p className="text-3xl font-bold mb-12">REMAIN CALM. HELP IS DISPATCHED.</p>
+        <p className="text-3xl font-bold mb-12">{t.remainCalm}</p>
         <div className="bg-black/20 p-8 rounded-2xl backdrop-blur max-w-md w-full mb-12">
-          <p className="text-xl font-bold mb-4">INSTRUCTIONS:</p>
+          <p className="text-xl font-bold mb-4">{t.instructions}</p>
           <ul className="text-left text-lg font-medium space-y-4">
-            <li className="flex items-center gap-3"><MapPin /> Proceed to nearest exit</li>
-            <li className="flex items-center gap-3"><XCircle /> Do not use elevators</li>
-            <li className="flex items-center gap-3"><CheckCircle /> Follow staff guidance</li>
+            <li className="flex items-center gap-3"><MapPin /> {t.proceed}</li>
+            <li className="flex items-center gap-3"><XCircle /> {t.noElevators}</li>
+            <li className="flex items-center gap-3"><CheckCircle /> {t.followStaff}</li>
           </ul>
         </div>
         <Button size="lg" variant="secondary" className="h-16 px-12 text-xl font-bold" onClick={handleImSafe}>
-          I AM SAFE NOW
+          {t.iAmSafe}
         </Button>
       </div>
     );
@@ -181,14 +246,33 @@ export default function GuestPortal() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="p-4 border-b flex justify-between items-center bg-card">
+      <header className="p-4 border-b flex justify-between items-center bg-card gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <ShieldAlert className="text-primary w-6 h-6" />
           <span className="font-bold text-lg">CrisisIQ</span>
         </div>
-        <div className="text-right">
-          <div className="font-semibold">{guest.name}</div>
-          <div className="text-sm text-muted-foreground">Room {guest.room} • Fl {guest.floor}</div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Languages className="w-4 h-4 text-muted-foreground" />
+            <Select value={lang} onValueChange={setLang}>
+              <SelectTrigger className="h-9 w-[140px]" data-testid="select-language">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGUAGES.map((l) => (
+                  <SelectItem key={l} value={l}>{l}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {translating && <span className="text-xs text-muted-foreground">…</span>}
+          </div>
+          <div className="text-right">
+            <div className="font-semibold">{guest.name}</div>
+            <div className="text-sm text-muted-foreground">Room {guest.room} • Fl {guest.floor}</div>
+          </div>
+          <Button variant="ghost" size="icon" onClick={handleSignOut} title="Sign out" data-testid="button-signout">
+            <LogOut className="w-4 h-4" />
+          </Button>
         </div>
       </header>
 
@@ -227,22 +311,22 @@ export default function GuestPortal() {
                         <ShieldAlert className="w-24 h-24 mb-4" />
                         <span className="text-5xl font-black tracking-widest">SOS</span>
                       </button>
-                      <p className="mt-8 text-xl text-muted-foreground font-medium">Tap in case of emergency</p>
+                      <p className="mt-8 text-xl text-muted-foreground font-medium">{t.tap}</p>
                     </motion.div>
                   ) : (
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                      <h2 className="text-2xl font-bold mb-6">What is your emergency?</h2>
+                      <h2 className="text-2xl font-bold mb-6">{t.what}</h2>
                       <Button size="lg" className="w-full h-16 text-xl bg-orange-600 hover:bg-orange-700" onClick={() => handleSos('Fire')}>
-                        <AlertCircle className="mr-3 w-6 h-6" /> Fire / Smoke
+                        <AlertCircle className="mr-3 w-6 h-6" /> {t.fire}
                       </Button>
                       <Button size="lg" className="w-full h-16 text-xl bg-red-600 hover:bg-red-700" onClick={() => handleSos('Medical')}>
-                        <HeartPulse className="mr-3 w-6 h-6" /> Medical Emergency
+                        <HeartPulse className="mr-3 w-6 h-6" /> {t.medical}
                       </Button>
                       <Button size="lg" className="w-full h-16 text-xl bg-blue-600 hover:bg-blue-700" onClick={() => handleSos('Security')}>
-                        <ShieldAlert className="mr-3 w-6 h-6" /> Security Threat
+                        <ShieldAlert className="mr-3 w-6 h-6" /> {t.security}
                       </Button>
                       <Button variant="outline" size="lg" className="w-full h-16 text-xl mt-4" onClick={() => setIncidentTypeSelectorOpen(false)}>
-                        Cancel
+                        {t.cancel}
                       </Button>
                     </motion.div>
                   )}
@@ -255,17 +339,17 @@ export default function GuestPortal() {
             <div className="bg-destructive/10 border border-destructive text-destructive px-6 py-4 rounded-xl mb-6 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-destructive animate-pulse" />
-                <span className="font-bold text-lg">Emergency Reported</span>
+                <span className="font-bold text-lg">{t.emergencyReported}</span>
               </div>
               <Button variant="outline" size="sm" className="border-destructive text-destructive hover:bg-destructive hover:text-white" onClick={handleImSafe}>
-                I'm Safe Now
+                {t.imSafe}
               </Button>
             </div>
 
             {guest.accessibility.wheelchair && (
               <Card className="mb-6 border-primary/50 overflow-hidden">
                 <div className="bg-primary/10 p-3 border-b border-primary/20 flex items-center gap-2 text-primary font-medium">
-                  <Accessibility className="w-5 h-5" /> Accessible Evacuation Route
+                  <Accessibility className="w-5 h-5" /> {t.accessibleRoute}
                 </div>
                 <div className="h-48 bg-card flex items-center justify-center relative">
                   <div className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
@@ -283,7 +367,7 @@ export default function GuestPortal() {
 
             <Card className="flex-1 flex flex-col border-2 overflow-hidden shadow-xl mb-4">
               <div className="bg-muted p-3 border-b flex items-center gap-2 font-medium">
-                <Brain className="w-5 h-5 text-primary" /> Calm Coach AI
+                <Brain className="w-5 h-5 text-primary" /> {t.calmCoach}
               </div>
               <div 
                 ref={chatScrollRef}
@@ -301,7 +385,7 @@ export default function GuestPortal() {
                 <Input 
                   value={chatInput} 
                   onChange={e => setChatInput(e.target.value)} 
-                  placeholder="Type a message..." 
+                  placeholder={t.typeMessage} 
                   className="flex-1 bg-background"
                 />
                 <Button type="submit" size="icon" disabled={!chatInput.trim() || postCoachMessage.isPending}>
