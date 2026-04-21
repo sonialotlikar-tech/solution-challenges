@@ -1,27 +1,41 @@
-# Workspace
+# CrisisIQ
 
-## Overview
+AI-powered, accessibility-first hotel crisis response system built for Google's Solution Challenges hackathon.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+**Tagline:** Every second counts. Every guest matters.
 
-## Stack
+## Architecture
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- `artifacts/crisisiq` — React + Vite frontend (manager dashboard, staff view, guest portal, accessibility-adapted screens)
+- `artifacts/api-server` — Express API backed by an in-memory store (seeded with 4 guests, 5 staff, activity)
+- `lib/api-spec` — OpenAPI contract; codegen produces `lib/api-client-react` (TanStack Query hooks) and `lib/api-zod` (request/response validators)
+- `lib/integrations-gemini-ai` — Gemini AI client via the Replit AI Integrations proxy (no API key needed)
 
-## Key Commands
+## Routes
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+Frontend pages: `/`, `/login`, `/checkin`, `/guest`, `/dashboard`, `/staff`.
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+API endpoints under `/api`:
+- `guests` — list/create/get
+- `staff` — list, update location/status
+- `incidents` — list (filter by status), create, get, update status, post coach message
+- `ai/classify`, `ai/translate`, `ai/debrief/:id`, `ai/wellness/:id`, `ai/social-radar`
+- `dashboard/summary`, `dashboard/activity`
+
+## AI features (Gemini 2.5 Flash)
+
+- Emergency classification from free-text description
+- Calm Coach replies tuned to guest accessibility (spatial-audio mode for visually impaired)
+- Multilingual translation
+- Post-incident debrief reports (executive summary, timeline, recommendations)
+- Wellness check-in messages in the guest's language
+- Social Crisis Radar threat scoring
+
+All AI helpers fall back to deterministic responses if Gemini is unavailable.
+
+## Demo flow
+
+1. From `/` choose Manager/Staff/Guest.
+2. Manager → `/login` → `/dashboard`: floor plan, KPIs, social radar, camera anomaly scan, evacuation routing, incident management, debrief + wellness.
+3. Guest → `/checkin` → `/guest`: SOS or pictograms; accessibility-adapted experience (deaf flashing banner, non-verbal pictogram grid, visually-impaired call-style UI, wheelchair routing).
+4. Staff → `/staff`: assigned tasks with accept/complete actions.
