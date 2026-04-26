@@ -17,6 +17,8 @@ export const HealthCheckResponse = zod.object({
 export const ListGuestsResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
   room: zod.string(),
   floor: zod.number(),
   language: zod.string(),
@@ -28,11 +30,16 @@ export const ListGuestsResponseItem = zod.object({
     cognitive: zod.boolean(),
   }),
   checkedInAt: zod.string(),
+  rewardPoints: zod.number(),
+  hasTakenSurvey: zod.boolean(),
+  surveyScore: zod.number().nullish(),
 });
 export const ListGuestsResponse = zod.array(ListGuestsResponseItem);
 
 export const CreateGuestBody = zod.object({
   name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
   room: zod.string(),
   language: zod.string(),
   accessibility: zod.object({
@@ -47,6 +54,8 @@ export const CreateGuestBody = zod.object({
 export const CreateGuestResponse = zod.object({
   id: zod.string(),
   name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
   room: zod.string(),
   floor: zod.number(),
   language: zod.string(),
@@ -58,6 +67,9 @@ export const CreateGuestResponse = zod.object({
     cognitive: zod.boolean(),
   }),
   checkedInAt: zod.string(),
+  rewardPoints: zod.number(),
+  hasTakenSurvey: zod.boolean(),
+  surveyScore: zod.number().nullish(),
 });
 
 export const GetGuestParams = zod.object({
@@ -67,6 +79,8 @@ export const GetGuestParams = zod.object({
 export const GetGuestResponse = zod.object({
   id: zod.string(),
   name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
   room: zod.string(),
   floor: zod.number(),
   language: zod.string(),
@@ -78,6 +92,40 @@ export const GetGuestResponse = zod.object({
     cognitive: zod.boolean(),
   }),
   checkedInAt: zod.string(),
+  rewardPoints: zod.number(),
+  hasTakenSurvey: zod.boolean(),
+  surveyScore: zod.number().nullish(),
+});
+
+export const CheckoutGuestParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const CheckoutGuestResponse = zod.object({
+  success: zod.boolean(),
+});
+
+export const GetSurveyQuestionsResponseItem = zod.object({
+  id: zod.string(),
+  question: zod.string(),
+  options: zod.array(zod.string()),
+  correctAnswerIndex: zod.number(),
+  explanation: zod.string(),
+});
+export const GetSurveyQuestionsResponse = zod.array(
+  GetSurveyQuestionsResponseItem,
+);
+
+export const SubmitSurveyBody = zod.object({
+  guestId: zod.string(),
+  answers: zod.array(zod.number()),
+});
+
+export const SubmitSurveyResponse = zod.object({
+  score: zod.number(),
+  rewardPointsEarned: zod.number(),
+  totalRewardPoints: zod.number(),
+  passed: zod.boolean(),
 });
 
 export const ListStaffResponseItem = zod.object({

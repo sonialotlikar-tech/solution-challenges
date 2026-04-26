@@ -66,6 +66,59 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Guest" }
 
+  /guests/{id}/checkout:
+    post:
+      operationId: checkoutGuest
+      tags: [guests]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Checked out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { type: boolean }
+
+  /survey/questions:
+    get:
+      operationId: getSurveyQuestions
+      tags: [guests]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SurveyQuestion" }
+
+  /survey/submit:
+    post:
+      operationId: submitSurvey
+      tags: [guests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurveySubmission" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [score, rewardPointsEarned, totalRewardPoints, passed]
+                properties:
+                  score: { type: integer }
+                  rewardPointsEarned: { type: integer }
+                  totalRewardPoints: { type: integer }
+                  passed: { type: boolean }
+
   /staff:
     get:
       operationId: listStaff
@@ -376,21 +429,28 @@ components:
 
     Guest:
       type: object
-      required: [id, name, room, floor, language, accessibility, checkedInAt]
+      required: [id, name, room, floor, language, accessibility, checkedInAt, rewardPoints, hasTakenSurvey]
       properties:
         id: { type: string }
         name: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
         room: { type: string }
         floor: { type: integer }
         language: { type: string }
         accessibility: { $ref: "#/components/schemas/AccessibilityProfile" }
         checkedInAt: { type: string }
+        rewardPoints: { type: integer }
+        hasTakenSurvey: { type: boolean }
+        surveyScore: { type: integer, nullable: true }
 
     CreateGuestBody:
       type: object
       required: [name, room, language, accessibility]
       properties:
         name: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
         room: { type: string }
         language: { type: string }
         accessibility: { $ref: "#/components/schemas/AccessibilityProfile" }
@@ -531,3 +591,20 @@ components:
         timestamp: { type: string }
         kind: { type: string }
         message: { type: string }
+
+    SurveyQuestion:
+      type: object
+      required: [id, question, options, correctAnswerIndex, explanation]
+      properties:
+        id: { type: string }
+        question: { type: string }
+        options: { type: array, items: { type: string } }
+        correctAnswerIndex: { type: integer }
+        explanation: { type: string }
+
+    SurveySubmission:
+      type: object
+      required: [guestId, answers]
+      properties:
+        guestId: { type: string }
+        answers: { type: array, items: { type: integer } }

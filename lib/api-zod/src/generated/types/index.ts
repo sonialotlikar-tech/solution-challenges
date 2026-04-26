@@ -8,6 +8,7 @@
 
 export * from "./accessibilityProfile";
 export * from "./activityItem";
+export * from "./checkoutGuest200";
 export * from "./classifyEmergency200";
 export * from "./classifyEmergency200Type";
 export * from "./classifyEmergencyBody";
@@ -37,6 +38,9 @@ export * from "./socialRadarPostsItem";
 export * from "./socialRadarThreatLevel";
 export * from "./staffMember";
 export * from "./staffMemberStatus";
+export * from "./submitSurvey200";
+export * from "./surveyQuestion";
+export * from "./surveySubmission";
 export * from "./translateText200";
 export * from "./translateTextBody";
 export * from "./updateIncidentStatusBody";

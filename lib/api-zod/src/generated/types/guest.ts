@@ -10,9 +10,14 @@ import type { AccessibilityProfile } from "./accessibilityProfile";
 export interface Guest {
   id: string;
   name: string;
+  email?: string | null;
+  phone?: string | null;
   room: string;
   floor: number;
   language: string;
   accessibility: AccessibilityProfile;
   checkedInAt: string;
+  rewardPoints: number;
+  hasTakenSurvey: boolean;
+  surveyScore?: number | null;
 }

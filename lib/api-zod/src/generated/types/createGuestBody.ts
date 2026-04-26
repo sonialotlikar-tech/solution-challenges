@@ -9,6 +9,8 @@ import type { AccessibilityProfile } from "./accessibilityProfile";
 
 export interface CreateGuestBody {
   name: string;
+  email?: string | null;
+  phone?: string | null;
   room: string;
   language: string;
   accessibility: AccessibilityProfile;

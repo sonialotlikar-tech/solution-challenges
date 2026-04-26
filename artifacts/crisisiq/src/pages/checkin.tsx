@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Ear, EyeOff, Brain, MessageSquareOff, Accessibility, CheckCircle2 } from "lucide-react";
+import { Ear, EyeOff, Brain, MessageSquareOff, Accessibility, CheckCircle2, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
 const LANGUAGES = [
@@ -20,29 +21,11 @@ export default function Checkin() {
   const { toast } = useToast();
   const createGuest = useCreateGuest();
   const { data: existingGuests } = useListGuests();
-  const [signInRoom, setSignInRoom] = useState("");
-
-  const handleSignIn = (e: React.FormEvent) => {
-    e.preventDefault();
-    const room = signInRoom.trim();
-    if (!room) return;
-    const match = existingGuests?.find(
-      (g) => g.room.toLowerCase() === room.toLowerCase(),
-    );
-    if (!match) {
-      toast({
-        title: "Room not found",
-        description: "We couldn't find a guest checked in to that room. Please complete check-in below.",
-        variant: "destructive",
-      });
-      return;
-    }
-    localStorage.setItem("crisis_guest_id", match.id);
-    setLocation("/guest");
-  };
 
   const [formData, setFormData] = useState({
     name: "",
+    email: "",
+    phone: "",
     room: "",
     floor: "1",
     language: "English"
@@ -70,6 +53,8 @@ export default function Checkin() {
     createGuest.mutate({
       data: {
         name: formData.name,
+        email: formData.email || null,
+        phone: formData.phone || null,
         room: formData.room,
         language: formData.language,
         accessibility
@@ -79,10 +64,10 @@ export default function Checkin() {
         localStorage.setItem("crisis_guest_id", guest.id);
         setLocation("/guest");
       },
-      onError: () => {
+      onError: (error: any) => {
         toast({
           title: "Registration Failed",
-          description: "There was an error registering your profile. Please try again.",
+          description: error.message || "There was an error registering your profile. Please try again.",
           variant: "destructive"
         });
       }
@@ -97,29 +82,12 @@ export default function Checkin() {
     <div className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center">
+          <Link href="/checkin" className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors mb-6">
+            <ArrowLeft className="w-4 h-4 mr-2" /> Back to selection
+          </Link>
           <h1 className="text-4xl font-bold text-foreground tracking-tight">Guest Registration</h1>
           <p className="mt-2 text-lg text-muted-foreground">Help us provide the best assistance during your stay.</p>
         </motion.div>
-
-        <Card className="bg-card/50 backdrop-blur border-2">
-          <CardHeader>
-            <CardTitle className="text-lg">Already checked in?</CardTitle>
-            <CardDescription>Enter your room number to return to your guest portal.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSignIn} className="flex gap-3">
-              <Input
-                placeholder="Room number (e.g. 412)"
-                value={signInRoom}
-                onChange={(e) => setSignInRoom(e.target.value)}
-                data-testid="input-signin-room"
-              />
-              <Button type="submit" variant="secondary" data-testid="button-signin">
-                Sign In
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           <Card className="bg-card/50 backdrop-blur border-2">
@@ -134,6 +102,26 @@ export default function Checkin() {
                   value={formData.name} 
                   onChange={e => setFormData({...formData, name: e.target.value})} 
                   placeholder="John Doe" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email Address (Optional)</Label>
+                <Input 
+                  id="email" 
+                  type="email"
+                  value={formData.email} 
+                  onChange={e => setFormData({...formData, email: e.target.value})} 
+                  placeholder="john@example.com" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone Number (Optional)</Label>
+                <Input 
+                  id="phone" 
+                  type="tel"
+                  value={formData.phone} 
+                  onChange={e => setFormData({...formData, phone: e.target.value})} 
+                  placeholder="+1 234 567 890" 
                 />
               </div>
               <div className="space-y-2">

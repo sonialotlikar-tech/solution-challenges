@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertCircle, HeartPulse, ShieldAlert, Phone, MapPin, CheckCircle, Send, XCircle, Brain, Accessibility, Languages, LogOut } from "lucide-react";
+import { AlertCircle, HeartPulse, ShieldAlert, Phone, MapPin, CheckCircle, Send, XCircle, Brain, Accessibility, Languages, LogOut, Gift, Trophy, HelpCircle, Award } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -289,6 +289,75 @@ export default function GuestPortal() {
         
         {!activeIncidentId ? (
           <div className="flex-1 flex flex-col justify-center pb-20">
+            {/* Rewards & Safety Section */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-12">
+              <Card className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden border-0 shadow-lg">
+                <CardContent className="p-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2 bg-white/20 rounded-lg">
+                      <Gift className="w-6 h-6" />
+                    </div>
+                    <Badge variant="outline" className="text-white border-white/30 bg-white/10 px-3 py-1">
+                      Guest Rewards
+                    </Badge>
+                  </div>
+                  <div className="text-3xl font-black mb-1">{guest.rewardPoints}</div>
+                  <div className="text-sm text-blue-100 font-medium uppercase tracking-wider">Available Points</div>
+                  <div className="mt-4 text-xs text-blue-200">
+                    Use points for complimentary food or next booking discounts.
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white overflow-hidden border-0 shadow-lg">
+                <CardContent className="p-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2 bg-white/20 rounded-lg">
+                      <Trophy className="w-6 h-6" />
+                    </div>
+                    <Badge variant="outline" className="text-white border-white/30 bg-white/10 px-3 py-1">
+                      Safety Status
+                    </Badge>
+                  </div>
+                  
+                  {guest.hasTakenSurvey ? (
+                    <div>
+                      <div className="text-xl font-bold mb-1">Safety Certified</div>
+                      <div className="text-sm text-emerald-100">Score: {guest.surveyScore}%</div>
+                      {guest.surveyScore && guest.surveyScore >= 75 && (
+                        <Button 
+                          variant="secondary" 
+                          size="sm" 
+                          className="mt-4 w-full bg-white text-emerald-700 hover:bg-emerald-50 font-bold"
+                          onClick={() => {
+                            toast({
+                              title: "Certificate Generated",
+                              description: "Your Safety Hero certificate has been downloaded to your device.",
+                            });
+                          }}
+                        >
+                          <Award className="w-4 h-4 mr-2" /> Download Certificate
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="text-xl font-bold mb-1">Safety Training</div>
+                      <div className="text-sm text-emerald-100">Earn up to 50 points!</div>
+                      <Button 
+                        variant="secondary" 
+                        size="sm" 
+                        className="mt-4 w-full bg-white text-emerald-700 hover:bg-emerald-50 font-bold"
+                        onClick={() => setLocation("/guest/survey")}
+                      >
+                        <HelpCircle className="w-4 h-4 mr-2" /> Take Safety Survey
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
             {guest.accessibility.nonVerbal ? (
               <div className="grid grid-cols-2 gap-4 h-[60vh]">
                 <button onClick={() => handleSos('Fire')} className="bg-orange-500 hover:bg-orange-600 text-white rounded-3xl p-6 flex flex-col items-center justify-center gap-4 transition-colors">

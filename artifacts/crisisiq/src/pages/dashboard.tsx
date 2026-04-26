@@ -10,6 +10,7 @@ import {
   useListGuests,
   useGenerateDebrief,
   useRecommendActions,
+  customFetch,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -22,8 +23,9 @@ import {
   Clock, MapPin, Search, Brain, Radio, Flame, Zap, TrendingUp
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 const RADIO_LINES = [
   { unit: "Security-3", text: "East stairwell clear, moving to lobby." },
@@ -102,6 +104,20 @@ export default function Dashboard() {
     }, 4500);
     return () => clearInterval(t);
   }, []);
+
+  const checkoutGuest = useMutation({
+    mutationFn: async (id: string) => {
+      return customFetch<{ success: boolean }>(`/api/guests/${id}/checkout`, {
+        method: "POST",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/guests"] });
+      toast({ title: "Guest checked out", description: "The room is now available for new check-ins." });
+    }
+  });
+
+  const { toast } = useToast();
 
   const handleUpdateStatus = (id: string, status: 'accepted' | 'resolved') => {
     updateIncident.mutate({ id, data: { status } }, {
@@ -324,15 +340,23 @@ export default function Dashboard() {
                   {/* Rooms top row */}
                   {[1,2,3,4,5,6].map(i => {
                     const roomNum = `40${i}`;
-                    const activeIncident = incidents.find(inc => inc.room === roomNum && inc.status !== 'resolved');
-                    const hasStaff = staff.find(s => s.status === 'dispatched' && s.x === i && s.y === 1);
-                    
-                    return (
-                      <div key={i} 
-                        className={`border rounded-lg p-2 relative transition-colors cursor-pointer ${activeIncident ? 'bg-destructive/10 border-destructive shadow-[0_0_15px_rgba(255,0,0,0.3)]' : 'bg-card border-border hover:bg-card/80'}`}
-                        onClick={() => activeIncident && setSelectedIncidentId(activeIncident.id)}
-                      >
-                        <div className="text-xs text-muted-foreground font-mono">{roomNum}</div>
+                      const activeIncident = incidents.find(inc => inc.room === roomNum && inc.status !== 'resolved');
+                      const hasStaff = staff.find(s => s.status === 'dispatched' && s.x === i && s.y === 1);
+                      const isOccupied = guests.some(g => g.room === roomNum);
+                      
+                      return (
+                        <div key={i} 
+                          className={`border rounded-lg p-2 relative transition-colors cursor-pointer ${
+                            activeIncident ? 'bg-destructive/10 border-destructive shadow-[0_0_15px_rgba(255,0,0,0.3)]' : 
+                            isOccupied ? 'bg-zinc-800 border-zinc-700 opacity-80' :
+                            'bg-card border-border hover:bg-card/80'
+                          }`}
+                          onClick={() => activeIncident && setSelectedIncidentId(activeIncident.id)}
+                        >
+                          <div className="text-xs text-muted-foreground font-mono flex justify-between items-center">
+                            {roomNum}
+                            {isOccupied && !activeIncident && <div className="w-1.5 h-1.5 rounded-full bg-zinc-500" title="Occupied" />}
+                          </div>
                         {activeIncident && (
                           <div className="absolute inset-0 flex items-center justify-center">
                             <div className="w-6 h-6 rounded-full bg-destructive flex items-center justify-center animate-pulse">
@@ -354,10 +378,18 @@ export default function Dashboard() {
                   {[7,8,9,10,11,12].map(i => {
                     const roomNum = `4${(i).toString().padStart(2, '0')}`;
                     const activeIncident = incidents.find(inc => inc.room === roomNum && inc.status !== 'resolved');
+                    const isOccupied = guests.some(g => g.room === roomNum);
                     
                     return (
-                      <div key={i} className={`row-start-3 border rounded-lg p-2 relative ${activeIncident ? 'bg-destructive/10 border-destructive shadow-[0_0_15px_rgba(255,0,0,0.3)]' : 'bg-card border-border'}`}>
-                        <div className="text-xs text-muted-foreground font-mono">{roomNum}</div>
+                      <div key={i} className={`row-start-3 border rounded-lg p-2 relative transition-colors cursor-pointer ${
+                        activeIncident ? 'bg-destructive/10 border-destructive shadow-[0_0_15px_rgba(255,0,0,0.3)]' : 
+                        isOccupied ? 'bg-zinc-800 border-zinc-700 opacity-80' :
+                        'bg-card border-border'
+                      }`}>
+                        <div className="text-xs text-muted-foreground font-mono flex justify-between items-center">
+                          {roomNum}
+                          {isOccupied && !activeIncident && <div className="w-1.5 h-1.5 rounded-full bg-zinc-500" title="Occupied" />}
+                        </div>
                         {activeIncident && (
                           <div className="absolute inset-0 flex items-center justify-center">
                             <div className="w-6 h-6 rounded-full bg-destructive flex items-center justify-center animate-pulse">
@@ -610,7 +642,7 @@ export default function Dashboard() {
             <Card className="h-72 flex flex-col border-border shrink-0 overflow-hidden">
               <Tabs defaultValue="activity" className="flex-1 flex flex-col">
                 <CardHeader className="p-2 border-b bg-card shrink-0">
-                  <TabsList className="grid grid-cols-3 h-8">
+                  <TabsList className="grid grid-cols-4 h-8">
                     <TabsTrigger value="activity" className="text-xs">
                       <Activity className="w-3.5 h-3.5 mr-1" /> Feed
                     </TabsTrigger>
@@ -619,6 +651,9 @@ export default function Dashboard() {
                     </TabsTrigger>
                     <TabsTrigger value="heatmap" className="text-xs">
                       <Flame className="w-3.5 h-3.5 mr-1" /> Heatmap
+                    </TabsTrigger>
+                    <TabsTrigger value="guests" className="text-xs">
+                      <Users className="w-3.5 h-3.5 mr-1" /> Guests
                     </TabsTrigger>
                   </TabsList>
                 </CardHeader>
@@ -718,6 +753,34 @@ export default function Dashboard() {
                         </span>
                       </div>
                     </div>
+                  </TabsContent>
+
+                  <TabsContent value="guests" className="h-full m-0">
+                    <ScrollArea className="h-full p-3">
+                      <div className="space-y-3">
+                        {guests.length === 0 ? (
+                          <div className="text-center py-10 text-muted-foreground text-sm">No guests checked in.</div>
+                        ) : (
+                          guests.map((guest) => (
+                            <div key={guest.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 border border-border">
+                              <div>
+                                <div className="font-bold text-sm">{guest.name}</div>
+                                <div className="text-xs text-muted-foreground">Room {guest.room} · Fl {guest.floor}</div>
+                              </div>
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-8 text-[10px] border-destructive/30 text-destructive hover:bg-destructive hover:text-white"
+                                onClick={() => checkoutGuest.mutate(guest.id)}
+                                disabled={checkoutGuest.isPending}
+                              >
+                                Checkout
+                              </Button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </ScrollArea>
                   </TabsContent>
                 </CardContent>
               </Tabs>

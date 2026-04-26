@@ -20,15 +20,22 @@ export interface AccessibilityProfile {
 export interface Guest {
   id: string;
   name: string;
+  email?: string | null;
+  phone?: string | null;
   room: string;
   floor: number;
   language: string;
   accessibility: AccessibilityProfile;
   checkedInAt: string;
+  rewardPoints: number;
+  hasTakenSurvey: boolean;
+  surveyScore?: number | null;
 }
 
 export interface CreateGuestBody {
   name: string;
+  email?: string | null;
+  phone?: string | null;
   room: string;
   language: string;
   accessibility: AccessibilityProfile;
@@ -187,6 +194,30 @@ export interface ActivityItem {
   kind: string;
   message: string;
 }
+
+export interface SurveyQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctAnswerIndex: number;
+  explanation: string;
+}
+
+export interface SurveySubmission {
+  guestId: string;
+  answers: number[];
+}
+
+export type CheckoutGuest200 = {
+  success: boolean;
+};
+
+export type SubmitSurvey200 = {
+  score: number;
+  rewardPointsEarned: number;
+  totalRewardPoints: number;
+  passed: boolean;
+};
 
 export type UpdateStaffLocationBody = {
   floor: number;

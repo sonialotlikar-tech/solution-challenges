@@ -5,6 +5,7 @@ import staffRouter from "./staff";
 import incidentsRouter from "./incidents";
 import aiRouter from "./ai";
 import dashboardRouter from "./dashboard";
+import surveyRouter from "./survey";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(staffRouter);
 router.use(incidentsRouter);
 router.use(aiRouter);
 router.use(dashboardRouter);
+router.use(surveyRouter);
 
 export default router;

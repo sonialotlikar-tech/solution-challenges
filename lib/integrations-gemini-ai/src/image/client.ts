@@ -1,14 +1,14 @@
 import { GoogleGenAI, Modality } from "@google/genai";
 
 if (!process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
-  throw new Error(
-    "AI_INTEGRATIONS_GEMINI_BASE_URL must be set. Did you forget to provision the Gemini AI integration?",
+  console.warn(
+    "AI_INTEGRATIONS_GEMINI_BASE_URL is not set for Image AI. AI features will fall back to deterministic responses.",
   );
 }
 
 if (!process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
-  throw new Error(
-    "AI_INTEGRATIONS_GEMINI_API_KEY must be set. Did you forget to provision the Gemini AI integration?",
+  console.warn(
+    "AI_INTEGRATIONS_GEMINI_API_KEY is not set for Image AI. AI features will fall back to deterministic responses.",
   );
 }
 

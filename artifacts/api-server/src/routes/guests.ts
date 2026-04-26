@@ -9,9 +9,16 @@ router.get("/guests", (_req, res) => {
 });
 
 router.post("/guests", (req, res) => {
-  const body = CreateGuestBody.parse(req.body);
-  const guest = store.createGuest(body);
-  res.json(guest);
+  try {
+    const body = CreateGuestBody.parse(req.body);
+    const guest = store.createGuest(body);
+    res.json(guest);
+  } catch (error) {
+    console.error("Registration error:", error);
+    res.status(400).json({ 
+      error: error instanceof Error ? error.message : "Failed to create guest" 
+    });
+  }
 });
 
 router.get("/guests/:id", (req, res) => {
@@ -22,6 +29,16 @@ router.get("/guests/:id", (req, res) => {
     return;
   }
   res.json(guest);
+});
+
+router.post("/guests/:id/checkout", (req, res) => {
+  const { id } = GetGuestParams.parse(req.params);
+  const success = store.checkoutGuest(id);
+  if (!success) {
+    res.status(404).json({ error: "Guest not found" });
+    return;
+  }
+  res.json({ success: true });
 });
 
 export default router;

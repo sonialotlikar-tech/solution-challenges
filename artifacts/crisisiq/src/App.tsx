@@ -9,9 +9,12 @@ import { useEffect } from "react";
 import Landing from "./pages/landing";
 import Login from "./pages/login";
 import Checkin from "./pages/checkin";
+import GuestChoice from "./pages/guest-choice";
+import GuestSignin from "./pages/guest-signin";
 import GuestPortal from "./pages/guest";
 import Dashboard from "./pages/dashboard";
 import StaffView from "./pages/staff";
+import SurveyPage from "./pages/survey-page";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,8 +30,11 @@ function Router() {
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
-      <Route path="/checkin" component={Checkin} />
+      <Route path="/checkin" component={GuestChoice} />
+      <Route path="/checkin/register" component={Checkin} />
+      <Route path="/checkin/signin" component={GuestSignin} />
       <Route path="/guest" component={GuestPortal} />
+      <Route path="/guest/survey" component={SurveyPage} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/staff" component={StaffView} />
       <Route component={NotFound} />
